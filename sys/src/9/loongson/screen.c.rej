@@ -1,0 +1,11 @@
+--- n/fossil/sys/src/9/loongson/screen.c	Thu Dec 22 10:42:22 2022
++++ sys/src/9/loongson/screen.c	Thu Dec 22 10:38:56 2022
+@@ -365,7 +365,7 @@
+ 	static int *xp;
+ 	static int xbuf[256];
+ 
+-	if (xp < xbuf || xp >= &xbuf[sizeof(xbuf)])
++	if (xp < xbuf || xp >= &xbuf[nelem(xbuf)])
+ 		xp = xbuf;
+ 
+ 	switch (buf[0]) {
