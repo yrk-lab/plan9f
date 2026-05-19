@@ -493,6 +493,7 @@ rcreate(Fid *f)
 	r->atime = time(0);
 	r->mtime = r->atime;
 	f->ram->mtime = r->atime;
+	f->ram->ref--;
 	f->ram = r;
 	rhdr.qid = r->qid;
 	rhdr.iounit = messagesize-IOHDRSZ;
