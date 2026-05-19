@@ -138,6 +138,27 @@ l2ap(int ap)
  */
 
 long
+_xdec(long *p)
+{
+	int s, v;
+
+	s = splhi();
+	v = --*p;
+	splx(s);
+	return v;
+}
+
+void
+_xinc(long *p)
+{
+	int s;
+
+	s = splhi();
+	++*p;
+	splx(s);
+}
+
+long
 ainc(long *p)
 {
 	int s, v;
