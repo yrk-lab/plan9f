@@ -471,8 +471,6 @@ another:
 		p = rq->head;
 		if(p == nil)
 			continue;
-		if(p->mp != MACHP(m->machno))
-			continue;
 		if(pri == p->basepri)
 			continue;
 		updatecpu(p);
@@ -1108,7 +1106,7 @@ pexit(char *exitstr, int freemem)
 	 * if not a kernel process and have a parent,
 	 * do some housekeeping.
 	 */
-	if(up->kp == 0) {
+	if(up->kp == 0 && up->parentpid != 0) {
 		p = up->parent;
 		if(p == 0) {
 			if(exitstr == 0)
@@ -1299,7 +1297,7 @@ procdump(void)
 
 /*
  *  wait till all processes have flushed their mmu
- *  state about segement s
+ *  state about segment s
  */
 void
 procflushseg(Segment *s)
@@ -1336,10 +1334,13 @@ procflushseg(Segment *s)
 	 *  wait for all processors to take a clock interrupt
 	 *  and flush their mmu's
 	 */
-	for(nm = 0; nm < conf.nmach; nm++)
-		if(MACHP(nm) != m)
-			while(MACHP(nm)->flushmmu)
-				sched();
+again:
+	for(nm = 0; nm < conf.nmach; nm++){
+		if(nm != m->machno && MACHP(nm)->flushmmu){
+			sched();
+			goto again;
+		}
+	}
 }
 
 void

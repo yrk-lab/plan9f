@@ -13,7 +13,7 @@
 enum
 {
 	OPERM	= 0x3,		/* mask of all permission types in open mode */
-	Nram	= 4096,
+	Nram	= 1024,
 	Maxsize	= 768*1024*1024,
 	Maxfdata	= 8192,
 	Maxulong= (1ULL << 32) - 1,
@@ -35,6 +35,7 @@ struct Fid
 
 struct Ram
 {
+	long	ref;
 	short	busy;
 	short	open;
 	long	parent;		/* index in Ram array */
@@ -62,7 +63,8 @@ enum
 
 ulong	path;		/* incremented for each new file */
 Fid	*fids;
-Ram	ram[Nram];
+Ram	*ram;
+int	maxnram = Nram;
 int	nram;
 int	mfd[2];
 char	*user;
@@ -82,6 +84,7 @@ void	*emalloc(ulong);
 char	*estrdup(char*);
 void	usage(void);
 int	perm(Fid*, Ram*, int);
+Ram	*ramexpand(Ram*);
 
 char	*rflush(Fid*), *rversion(Fid*), *rauth(Fid*),
 	*rattach(Fid*), *rwalk(Fid*),
@@ -209,6 +212,7 @@ main(int argc, char *argv[])
 
 	user = getuser();
 	notify(notifyf);
+	ram = emalloc(maxnram*sizeof(Ram));
 	nram = 1;
 	r = &ram[0];
 	r->busy = 1;
@@ -284,6 +288,7 @@ rattach(Fid *f)
 	f->busy = 1;
 	f->rclose = 0;
 	f->ram = &ram[0];
+	f->ram->ref++;
 	rhdr.qid = f->ram->qid;
 	if(thdr.uname[0])
 		f->user = estrdup(thdr.uname);
@@ -376,8 +381,12 @@ rwalk(Fid *f)
 	}
 	if(rhdr.nwqid > 0)
 		err = nil;	/* didn't get everything in 9P2000 right! */
-	if(rhdr.nwqid == thdr.nwname)	/* update the fid after a successful walk */
+	if(rhdr.nwqid == thdr.nwname){	/* update the fid after a successful walk */
+		if(nf == nil)
+			f->ram->ref--;
 		f->ram = fram;
+		f->ram->ref++;
+	}
 	return err;
 }
 
@@ -458,10 +467,11 @@ rcreate(Fid *f)
 		if(r->busy && parent==r->parent)
 		if(strcmp((char*)name, r->name)==0)
 			return Einuse;
-	for(r=ram; r->busy; r++)
-		if(r == &ram[Nram-1])
+	for(r=ram; r->busy || r->ref; r++)
+		if(r == &ram[maxnram-1] && (r = ramexpand(r)) == nil)
 			return "no free ram resources";
 	r->busy = 1;
+	r->ref = 1;
 	r->qid.path = ++path;
 	r->qid.vers = 0;
 	if(prm & DMDIR)
@@ -489,7 +499,7 @@ rcreate(Fid *f)
 	f->open = 1;
 	if(thdr.mode & ORCLOSE)
 		f->rclose = 1;
-	r->open++;
+	r->open = 1;
 	return 0;
 }
 
@@ -622,6 +632,7 @@ rclunk(Fid *f)
 		e = realremove(f->ram);
 	f->busy = 0;
 	f->open = 0;
+	f->ram->ref--;
 	f->ram = 0;
 	return e;
 }
@@ -636,7 +647,10 @@ rremove(Fid *f)
 	f->busy = 0;
 	f->open = 0;
 	r = f->ram;
+	f->ram->ref--;
 	f->ram = 0;
+	if(r->busy == 0)
+		return Enotexist;
 	if(r->qid.path == 0 || !perm(f, &ram[r->parent], Pwrite))
 		return Eperm;
 	ram[r->parent].mtime = time(0);
@@ -686,10 +700,11 @@ rwstat(Fid *f)
 	}
 
 	/*
-	 * To change mode, must be owner or group leader.
+	 * To change mode or mtime, must be owner or group leader.
 	 * Because of lack of users file, leader=>group itself.
 	 */
-	if(dir.mode!=~0 && r->perm!=dir.mode){
+	if(dir.mode!=~0 && r->perm!=dir.mode ||
+	   dir.mtime!=~0 && dir.mtime!=r->mtime){
 		if(strcmp(f->user, r->user) != 0)
 		if(strcmp(f->user, r->group) != 0)
 			return Enotowner;
@@ -717,6 +732,8 @@ rwstat(Fid *f)
 		dir.mode |= r->perm&DMDIR;
 		r->perm = dir.mode;
 	}
+	if(dir.mtime != ~0)
+		r->mtime = dir.mtime;
 	if(dir.name[0] != '\0'){
 		free(r->name);
 		r->name = estrdup(dir.name);
@@ -728,6 +745,7 @@ rwstat(Fid *f)
 		if(r->ndata < dir.length)
 			memset(r->data+r->ndata, 0, dir.length-r->ndata);
 		r->ndata = dir.length;
+		r->qid.vers++;
 	}
 	ram[r->parent].mtime = time(0);
 	return 0;
@@ -857,6 +875,26 @@ perm(Fid *f, Ram *r, int p)
 	return 0;
 }
 
+Ram*
+ramexpand(Ram *r)
+{
+	Ram *newram;
+	Fid *f;
+	uintptr offs;
+
+	newram = (Ram*)realloc(ram, (maxnram+Nram)*sizeof(Ram));
+	if(newram == nil)
+		return nil;
+	memset(newram + maxnram, 0, Nram*sizeof(Ram));
+	offs = (uintptr)newram - (uintptr)ram;
+	for(f = fids; f; f = f->next)
+		if(f->busy && f->ram != nil)
+			f->ram = (Ram*)((uintptr)f->ram + offs);
+	maxnram += Nram;
+	ram = newram;
+	return (Ram*)((uintptr)r + offs);
+}
+
 void
 error(char *s)
 {
@@ -880,7 +918,7 @@ void *
 erealloc(void *p, ulong n)
 {
 	p = realloc(p, n);
-	if(!p)
+	if(n != 0 && !p)
 		error("out of memory");
 	return p;
 }
