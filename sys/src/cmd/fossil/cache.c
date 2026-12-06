@@ -724,13 +724,14 @@ cacheAllocBlock(Cache *c, int type, u32int tag, u32int epoch, u32int epochLow)
 
 	vtLock(fl->lk);
 	addr = fl->last;
+	nwrap = 0;
+NotFound:
 	b = cacheLocal(c, PartLabel, addr/n, OReadOnly);
 	if(b == nil){
 		fprint(2, "%s: cacheAllocBlock: xxx %R\n", argv0);
 		vtUnlock(fl->lk);
 		return nil;
 	}
-	nwrap = 0;
 	for(;;){
 		if(++addr >= fl->end){
 			addr = 0;
@@ -774,7 +775,12 @@ Found:
 		fprint(2, "%s: cacheAllocBlock: xxx3 %R\n", argv0);
 		return nil;
 	}
-assert(b->iostate == BioLabel || b->iostate == BioClean);
+	if(!(b->iostate == BioLabel || b->iostate == BioClean)){
+		if(0)fprint(2, "%s: cacheAllocBlock addr %ud iostate %s label %L\n",
+		       argv0, addr, bioStr(b->iostate), &lab);
+		blockPut(b);
+		goto NotFound;
+	}
 	fl->last = addr;
 	lab.type = type;
 	lab.tag = tag;
@@ -1573,7 +1579,18 @@ doRemoveLink(Cache *c, BList *p)
 	l.state |= BsClosed;
 	l.epochClose = p->epoch;
 	if(l.epochClose == l.epoch){
-		vtLock(c->fl->lk);
+		/* lock ordering: trying for c->fl->lk while holding b->lk can deadlock */
+		if(!vtCanLock(c->fl->lk)){
+			blockPut(b);
+			vtLock(c->fl->lk);
+			b = cacheLocalData(c, p->addr, p->type, p->tag, OOverWrite, 0);
+			if(b == nil){
+				fprint(2, "%s: warning: lost block at end of doRemoveLink\n",
+					argv0);
+				vtUnlock(c->fl->lk);
+				return;
+			}
+		}
 		if(l.epoch == c->fl->epochLow)
 			c->fl->nused--;
 		blockSetLabel(b, &l, 0);
