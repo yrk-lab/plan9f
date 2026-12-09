@@ -1,5 +1,5 @@
 /*
- * virtio 9p transport (#h): one file per mount tag.
+ * virtio 9p transport (#h): virtfs/tag, one file per mount tag.
  * Each write is one T-message, reads return the R-messages.
  * Legacy (virtio 0.9) PCI transport.
  * The host speaks 9P2000.u; see aux/9pu.
@@ -119,9 +119,14 @@ struct Vdev
 	Lock	donelk;
 };
 
+enum {
+	Qtop,
+	Qvirtfs,
+	Qtag,		/* Qtag+i: device i */
+};
+
 static Vdev *vdevs[Maxdev];
 static int nvdev;
-static Dirtab vtab[Maxdev+1];
 
 static Vqueue*
 mkvqueue(int size)
@@ -308,23 +313,32 @@ v9preset(void)
 		snprint(name, sizeof(name), "virtio9p%d", nvdev);
 		vioenable(vd, name);
 		vdevs[nvdev++] = vd;
-		print("#h/%s: virtio 9p\n", vd->tag);
+		print("#h/virtfs/%s: virtio 9p\n", vd->tag);
 	}
-	mkqid(&vtab[0].qid, 0, 0, QTDIR);
-	strcpy(vtab[0].name, ".");
-	vtab[0].perm = DMDIR|0555;
 }
 
-static void
-v9pinit(void)
+static int
+v9pgen(Chan *c, char*, Dirtab*, int, int s, Dir *dp)
 {
-	int i;
+	Qid q;
 
-	for(i = 0; i < nvdev; i++){
-		strncpy(vtab[i+1].name, vdevs[i]->tag, KNAMELEN-1);
-		mkqid(&vtab[i+1].qid, i+1, 0, QTFILE);
-		vtab[i+1].perm = 0660;
+	if(s == DEVDOTDOT){
+		mkqid(&q, Qtop, 0, QTDIR);
+		devdir(c, q, "#h", 0, eve, 0555, dp);
+		return 1;
 	}
+	if(c->qid.path == Qtop){
+		if(s > 0)
+			return -1;
+		mkqid(&q, Qvirtfs, 0, QTDIR);
+		devdir(c, q, "virtfs", 0, eve, 0555, dp);
+		return 1;
+	}
+	if(s >= nvdev)
+		return -1;
+	mkqid(&q, Qtag+s, 0, QTFILE);
+	devdir(c, q, vdevs[s]->tag, 0, eve, 0660, dp);
+	return 1;
 }
 
 static Chan*
@@ -336,13 +350,13 @@ v9pattach(char *spec)
 static Walkqid*
 v9pwalk(Chan *c, Chan *nc, char **name, int nname)
 {
-	return devwalk(c, nc, name, nname, vtab, nvdev+1, devgen);
+	return devwalk(c, nc, name, nname, nil, 0, v9pgen);
 }
 
 static int
 v9pstat(Chan *c, uchar *db, int n)
 {
-	return devstat(c, db, n, vtab, nvdev+1, devgen);
+	return devstat(c, db, n, nil, 0, v9pgen);
 }
 
 static Vdev*
@@ -350,10 +364,10 @@ chandev(Chan *c)
 {
 	int i;
 
-	i = c->qid.path;
-	if(i < 1 || i > nvdev)
+	i = c->qid.path - Qtag;
+	if(i < 0 || i >= nvdev)
 		error(Egreg);
-	return vdevs[i-1];
+	return vdevs[i];
 }
 
 static Chan*
@@ -362,7 +376,7 @@ v9popen(Chan *c, int omode)
 	Vdev *vd;
 
 	if(c->qid.type & QTDIR)
-		return devopen(c, omode, vtab, nvdev+1, devgen);
+		return devopen(c, omode, nil, 0, v9pgen);
 	vd = chandev(c);
 	if(incref(&vd->opened) != 1){
 		decref(&vd->opened);
@@ -392,7 +406,7 @@ static long
 v9pread(Chan *c, void *a, long n, vlong)
 {
 	if(c->qid.type & QTDIR)
-		return devdirread(c, a, n, vtab, nvdev+1, devgen);
+		return devdirread(c, a, n, nil, 0, v9pgen);
 	return qread(chandev(c)->rq, a, n);
 }
 
@@ -462,7 +476,7 @@ Dev virtio9pdevtab = {
 	"virtio9p",
 
 	v9preset,
-	v9pinit,
+	devinit,
 	devshutdown,
 	v9pattach,
 	v9pwalk,

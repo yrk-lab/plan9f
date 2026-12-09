@@ -3,9 +3,10 @@
 virtio9p \- virtio 9P transport
 .SH SYNOPSIS
 .nf
-.B bind #h /dev/9p
+.B bind -a #h /dev
 .sp
-.BI /dev/9p/ tag
+.B /dev/virtfs
+.BI /dev/virtfs/ tag
 .fi
 .SH DESCRIPTION
 The
@@ -13,7 +14,9 @@ The
 device gives access to virtio 9P devices, such as QEMU's
 .BR virtio-9p-pci ,
 with which a virtual machine's host shares a directory.
-Each device is a file named by its mount tag.
+Each device is a file in
+.B virtfs
+named by its mount tag.
 .PP
 The file can be opened by one process at a time.
 Each write must hold exactly one 9P T-message;
@@ -36,6 +39,7 @@ qemu-system-x86_64 ... \e
 In the machine:
 .IP
 .EX
+bind -a '#h' /dev
 aux/9pu src
 mount -nc /srv/src /n/src
 .EE

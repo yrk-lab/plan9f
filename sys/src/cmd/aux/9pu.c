@@ -1,6 +1,6 @@
 /*
  * 9pu: serve plain 9P2000 on /srv from a 9P2000.u
- * transport such as #h/tag (virtio 9p).
+ * transport, /dev/virtfs/tag (virtio 9p, #h).
  */
 #include <u.h>
 #include <libc.h>
@@ -329,7 +329,7 @@ main(int argc, char **argv)
 	if(srv == nil)
 		srv = argv[0];
 
-	snprint(path, sizeof path, "#h/%s", argv[0]);
+	snprint(path, sizeof path, "/dev/virtfs/%s", argv[0]);
 	if((fd = open(path, ORDWR)) < 0)
 		sysfatal("open %s: %r", path);
 	if(pipe(p) < 0)

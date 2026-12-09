@@ -18,7 +18,7 @@
 .SH DESCRIPTION
 .I 9pu
 opens
-.BI #h/ tag ,
+.BI /dev/virtfs/ tag ,
 a
 .IR virtio9p (3)
 transport whose server speaks 9P2000.u,
