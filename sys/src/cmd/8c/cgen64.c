@@ -580,10 +580,10 @@ static uchar	shrl10[][VLEN] =
 	{Vins, AMOVL, O_l_hi, O_t_lo},
 	{V_l_hi_t, Vins, O_a0, O_r, O_t_lo},
 	{V_l_hi_u, V_S1},
-	{V_T1, Vzero, O_t_hi, V_p0},
+	{V_T1, Vzero, O_t_hi},
 	{V_F1, Vins, AMOVL, O_t_lo, O_t_hi},
 	{V_F1, Vins, ASARL, C31, O_t_hi},
-	{Vend},
+	{V_p0, Vend},
 };
 
 static uchar	(*shrltab[])[VLEN] =
