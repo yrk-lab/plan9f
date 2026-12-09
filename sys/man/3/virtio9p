@@ -3,10 +3,9 @@
 virtio9p \- virtio 9P transport
 .SH SYNOPSIS
 .nf
-.B bind -a #h /dev
+.B bind -a #9 /dev
 .sp
-.B /dev/virtfs
-.BI /dev/virtfs/ tag
+.BI /dev/ n
 .fi
 .SH DESCRIPTION
 The
@@ -14,38 +13,51 @@ The
 device gives access to virtio 9P devices, such as QEMU's
 .BR virtio-9p-pci ,
 with which a virtual machine's host shares a directory.
-Each device is a file in
-.B virtfs
-named by its mount tag.
+Each device is a file named by its number,
+.BR 0 ,
+.BR 1 ,
+and so on, in the order the PCI bus lists them;
+the kernel prints each one's mount tag as it finds it.
 .PP
-The file can be opened by one process at a time.
-Each write must hold exactly one 9P T-message;
-reads return the R-messages, as a byte stream.
-The host's server speaks 9P2000.u, not 9P2000;
-.IR 9pu (4)
-translates.
+A device file is a 9P channel, ready to
+.IR mount (1),
+and can be opened by one process at a time.
+The host's server speaks 9P2000.u; the device translates to and
+from plain 9P2000, maps the common Unix error numbers to Plan 9
+error strings, and drops the
+.B .
+and
+.B ..
+entries from directory reads.
 .PP
-The driver uses the legacy (virtio 0.9) PCI interface, which
-QEMU's default, transitional device offers.
+The boot method
+.B virtio9p
+(or
+.BI virtio9p! n\f1)
+mounts device
+.I n
+(default 0) as the root.
+.PP
+The device must be virtio 1.0; under QEMU, use
+.BR disable-legacy=on .
 .SH EXAMPLE
 On the host:
 .IP
 .EX
 qemu-system-x86_64 ... \e
 	-fsdev local,id=h0,path=$HOME/src,security_model=none \e
-	-device virtio-9p-pci,fsdev=h0,mount_tag=src
+	-device virtio-9p-pci,fsdev=h0,mount_tag=src,disable-legacy=on
 .EE
 .PP
 In the machine:
 .IP
 .EX
-bind -a '#h' /dev
-aux/9pu src
-mount -nc /srv/src /n/src
+mount -c '#9/0' /n/src
 .EE
 .SH SOURCE
-.B /sys/src/9/port/devvirtio9p.c
-.SH SEE ALSO
-.IR 9pu (4)
+.B /sys/src/9/pc/devvirtio9p.c
 .SH BUGS
-Only the PCI transport is supported.
+QEMU reports numeric user and group ids only; the names are
+empty.
+Ownership changes are ignored.
+Directory reads must be sequential.

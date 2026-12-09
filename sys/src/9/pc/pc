@@ -17,7 +17,7 @@ dev
 	cap
 	kprof
 	fs
-	virtio9p	pci
+	virtio9p
 
 	ether		netif
 	ip		arp chandial ip ipv6 ipaux iproute netlog nullmedium pktmedium ptclbsum386 inferno
@@ -137,6 +137,7 @@ port
 
 boot
 	tcp
+	virtio9p
 
 bootdir
 	boot$CONF.out boot
