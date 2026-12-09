@@ -3,6 +3,7 @@
 TARG=\
 	8prefix\
 	9pcon\
+	9pu\
 	accupoint\
 	acidleak\
 	apm\

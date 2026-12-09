@@ -1,0 +1,47 @@
+.TH VIRTIO9P 3
+.SH NAME
+virtio9p \- virtio 9P transport
+.SH SYNOPSIS
+.nf
+.B bind #h /dev/9p
+.sp
+.BI /dev/9p/ tag
+.fi
+.SH DESCRIPTION
+The
+.I virtio9p
+device gives access to virtio 9P devices, such as QEMU's
+.BR virtio-9p-pci ,
+with which a virtual machine's host shares a directory.
+Each device is a file named by its mount tag.
+.PP
+The file can be opened by one process at a time.
+Each write must hold exactly one 9P T-message;
+reads return the R-messages, as a byte stream.
+The host's server speaks 9P2000.u, not 9P2000;
+.IR 9pu (4)
+translates.
+.PP
+The driver uses the legacy (virtio 0.9) PCI interface, which
+QEMU's default, transitional device offers.
+.SH EXAMPLE
+On the host:
+.IP
+.EX
+qemu-system-x86_64 ... \e
+	-fsdev local,id=h0,path=$HOME/src,security_model=none \e
+	-device virtio-9p-pci,fsdev=h0,mount_tag=src
+.EE
+.PP
+In the machine:
+.IP
+.EX
+aux/9pu src
+mount -nc /srv/src /n/src
+.EE
+.SH SOURCE
+.B /sys/src/9/port/devvirtio9p.c
+.SH SEE ALSO
+.IR 9pu (4)
+.SH BUGS
+Only the PCI transport is supported.
