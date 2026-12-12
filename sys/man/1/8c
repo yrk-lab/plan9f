@@ -378,6 +378,20 @@ is the word
 the compiler will generate signatures.
 .TP
 \-
+The directive
+.EX
+    #pragma dupok \fIname\fP
+.EE
+lets the global function or variable
+.I name
+be defined in more than one object file:
+the loader keeps one definition and ignores the others,
+which must be the same.
+It is for code generated from languages,
+such as C++, that define the same inline function
+or table in every file that uses it.
+.TP
+\-
 The C++ comment
 .RB ( //
 to end of line)

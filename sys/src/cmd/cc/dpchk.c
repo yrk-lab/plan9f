@@ -419,6 +419,24 @@ pragfpround(void)
 			print("%4ld: fproundflg off\n", lineno);
 }
 
+/*
+ * #pragma dupok name: the loader may see name defined in more than
+ * one object, and keeps one (C++'s inline functions, vtables)
+ */
+void
+pragdupok(void)
+{
+	Sym *s;
+
+	s = getsym();
+	if(s == nil)
+		yyerror("missing name in pragma dupok");
+	else
+		s->dupok = 1;
+	while(getnsc() != '\n')
+		;
+}
+
 void
 pragprofile(void)
 {

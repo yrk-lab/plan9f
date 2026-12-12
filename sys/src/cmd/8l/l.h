@@ -87,6 +87,7 @@ struct	Sym
 	long	value;
 	long	sig;
 	Sym*	link;
+	char	dupok;
 };
 struct	Optab
 {

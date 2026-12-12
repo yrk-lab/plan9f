@@ -1439,6 +1439,8 @@ gpseudo(int a, Sym *s, Node *n)
 	p->from.type = D_EXTERN;
 	p->from.sym = s;
 	p->from.scale = (profileflg ? 0 : NOPROF);
+	if(s->dupok && (a == ATEXT || a == AGLOBL))
+		p->from.scale |= DUPOK;
 	if(s->class == CSTATIC)
 		p->from.type = D_STATIC;
 	naddr(n, &p->to);

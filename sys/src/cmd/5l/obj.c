@@ -946,6 +946,8 @@ loop:
 
 	case AGLOBL:
 		s = p->from.sym;
+		if(p->reg & DUPOK)
+			s->dupok = 1;
 		if(s == S) {
 			diag("GLOBL must have a name\n%P", p);
 			errorexit();

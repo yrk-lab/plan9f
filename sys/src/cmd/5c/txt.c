@@ -1193,6 +1193,10 @@ gpseudo(int a, Sym *s, Node *n)
 	p->from.name = D_EXTERN;
 	if(a == ATEXT)
 		p->reg = (profileflg ? 0 : NOPROF);
+	if(s->dupok && a == ATEXT)
+		p->reg |= DUPOK;
+	if(s->dupok && a == AGLOBL)
+		p->reg = DUPOK;
 	if(s->class == CSTATIC)
 		p->from.name = D_STATIC;
 	naddr(n, &p->to);

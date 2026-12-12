@@ -87,6 +87,7 @@ struct	Sym
 	long	value;
 	long	sig;
 	Sym*	link;
+	char	dupok;
 };
 
 #define SIGNINTERN	(1729*325*1729)
