@@ -68,7 +68,9 @@ _read5(Biobuf *bp, Prog *p)
 		p->kind = aText;
 	else if(as == AGLOBL)
 		p->kind = aData;
-	skip(bp, 6);		/* scond(1), reg(1), lineno(4) */
+	skip(bp, 1);		/* scond(1) */
+	p->dupok = (Bgetc(bp) & DUPOK) != 0;	/* reg(1) */
+	skip(bp, 4);		/* lineno(4) */
 	a = addr(bp);
 	addr(bp);
 	if(a.type != D_OREG || a.name != D_STATIC && a.name != D_EXTERN)

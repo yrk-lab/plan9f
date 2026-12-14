@@ -1,6 +1,6 @@
 .TH OBJECT 2
 .SH NAME
-objtype, readobj, objtraverse, isar, nextar, readar \- object file interpretation functions
+objtype, readobj, objtraverse, objdupok, isar, nextar, readar \- object file interpretation functions
 .SH SYNOPSIS
 .B #include <u.h>
 .br
@@ -19,6 +19,9 @@ int  readobj(Biobuf *bp, int objtype)
 .PP
 .B
 void  objtraverse(void(*)(Sym*, void*), void*)
+.PP
+.B
+int  objdupok(Sym *s)
 .PP
 .B
 int isar(Biobuf *bp)
@@ -94,6 +97,14 @@ the address of a
 .I Sym
 data structure as the first argument and the
 generic pointer as the second.
+.PP
+.I Objdupok
+returns 1 if the text or data symbol
+.IR s ,
+passed to the call-back of
+.IR objtraverse ,
+was defined with the DUPOK flag
+(duplicate definitions allowed), and 0 otherwise.
 .PP
 .I Isar
 reads the header at the current point in the file

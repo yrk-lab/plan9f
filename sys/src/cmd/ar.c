@@ -572,6 +572,11 @@ objsym(Sym *s, void *p)
 	as->name = armalloc(n+1);
 	strcpy(as->name, s->name);
 	if(s->type == 'T' && duplicate(as->name)) {
+		if(objdupok(s)) {	/* one index entry is enough */
+			free(as->name);
+			free(as);
+			return;
+		}
 		dupfound = 1;
 		fprint(2, "duplicate text symbol: %s\n", as->name);
 		free(as->name);

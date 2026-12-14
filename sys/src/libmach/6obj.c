@@ -13,6 +13,7 @@ struct Addr
 {
 	char	sym;
 	char	flags;
+	uchar	scale;
 };
 static	Addr	addr(Biobuf*);
 static	char	type2char(int);
@@ -77,6 +78,7 @@ _read6(Biobuf *bp, Prog* p)
 	skip(bp, 4);		/* lineno(4) */
 	a = addr(bp);
 	addr(bp);
+	p->dupok = (a.scale & DUPOK) != 0;
 	if(!(a.flags & T_SYM))
 		p->kind = aNone;
 	p->sym = a.sym;
@@ -94,8 +96,11 @@ addr(Biobuf *bp)
 	off = 0;
 	a.sym = -1;
 	a.flags = Bgetc(bp);			/* flags */
-	if(a.flags & T_INDEX)
-		skip(bp, 2);
+	a.scale = 0;
+	if(a.flags & T_INDEX){
+		skip(bp, 1);		/* index */
+		a.scale = Bgetc(bp);
+	}
 	if(a.flags & T_OFFSET){
 		l = Bgetc(bp);
 		l |= Bgetc(bp) << 8;

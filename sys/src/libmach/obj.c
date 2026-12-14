@@ -70,6 +70,7 @@ struct	Symtab
 {
 	struct	Sym 	s;
 	struct	Symtab	*next;
+	int	dupok;		/* defined with DUPOK */
 };
 
 static	Symtab *hash[NHASH];
@@ -79,6 +80,7 @@ static	int	processprog(Prog*,int);	/* decode each symbol reference */
 static	void	objreset(void);
 static	void	objlookup(int, char *, int, uint);
 static	void 	objupdate(int, int);
+static	void	objsetdupok(int);
 
 int
 objtype(Biobuf *bp, char **name)
@@ -123,7 +125,7 @@ readobj(Biobuf *bp, int objtype)
 	if (objtype < 0 || objtype >= Maxobjtype || obj[objtype].is == 0)
 		return 1;
 	objreset();
-	while ((*obj[objtype].read)(bp, &p))
+	for(p.dupok = 0; (*obj[objtype].read)(bp, &p); p.dupok = 0)
 		if (!processprog(&p, 1))
 			return 0;
 	return 1;
@@ -137,7 +139,7 @@ readar(Biobuf *bp, int objtype, vlong end, int doautos)
 	if (objtype < 0 || objtype >= Maxobjtype || obj[objtype].is == 0)
 		return 1;
 	objreset();
-	while ((*obj[objtype].read)(bp, &p) && Boffset(bp) < end)
+	for(p.dupok = 0; (*obj[objtype].read)(bp, &p) && Boffset(bp) < end; p.dupok = 0)
 		if (!processprog(&p, doautos))
 			return 0;
 	return 1;
@@ -163,9 +165,13 @@ processprog(Prog *p, int doautos)
 		break;
 	case aText:
 		objupdate(p->sym, 'T');
+		if(p->dupok)
+			objsetdupok(p->sym);
 		break;
 	case aData:
 		objupdate(p->sym, 'D');
+		if(p->dupok)
+			objsetdupok(p->sym);
 		break;
 	default:
 		break;
@@ -235,6 +241,7 @@ objlookup(int id, char *name, int type, uint sig)
 	sp->s.type = type;
 	sp->s.sig = sig;
 	sp->s.value = islocal(type) ? MAXOFF : 0;
+	sp->dupok = 0;
 	names[id] = &sp->s;
 	sp->next = hash[h];
 	hash[h] = sp;
@@ -281,6 +288,28 @@ objupdate(int id, int type)
 			s->type = type;
 		else if (s->type == 'b')
 			s->type = tolower(type);
+}
+
+/*
+ * note a global text or data symbol defined with DUPOK
+ */
+static void
+objsetdupok(int id)
+{
+	Sym *s;
+
+	s = names[id];
+	if (s && s->name[0])
+		((Symtab*)s)->dupok = 1;
+}
+
+/*
+ * was a symbol from objtraverse defined with DUPOK?
+ */
+int
+objdupok(Sym *s)
+{
+	return ((Symtab*)s)->dupok;
 }
 
 /*

@@ -157,6 +157,15 @@ when the
 .I key
 is specified or when the table of contents is
 explicitly moved or deleted.
+If two members define the same text symbol,
+.I ar
+leaves the archive unchanged,
+unless the later definition was compiled with
+.B #pragma
+.B dupok
+(see
+.IR 2c (1));
+the table of contents then lists only the first.
 .SH EXAMPLE
 .TP
 .L
