@@ -1576,6 +1576,12 @@ ieeedtof(Ieee *e)
 			exp++;
 		}
 	}
+	if(exp <= -126 && exp > -126-25) {
+		/* subnormal: below FLT_MIN, as numeric_limits<float>::min()/2 */
+		v = ldexp(fabs(ieeedtod(e)), 149) + 0.5;
+		v |= e->h & 0x80000000L;
+		return v;
+	}
 	if(exp <= -126 || exp >= 130)
 		diag("double fp to single fp overflow");
 	v |= ((exp + 126) & 0xffL) << 23;
